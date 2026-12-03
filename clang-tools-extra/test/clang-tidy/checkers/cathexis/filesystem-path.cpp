@@ -55,6 +55,10 @@ void construct_from_string(std::string s, std::string_view sv,
   fs::path p5(cp);
   // CHECK-MESSAGES: :[[@LINE-1]]:12: warning: Do not construct std::filesystem::path from a std::string, std::string_view, or char pointer. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
   fs::path p6(p);
+  using CStr = const char *;
+  CStr tp = cp;
+  fs::path p7(tp);
+  // CHECK-MESSAGES: :[[@LINE-1]]:12: warning: Do not construct std::filesystem::path from a std::string, std::string_view, or char pointer. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
 }
 
 // The conversion the compiler synthesizes during overload resolution, which
@@ -95,6 +99,33 @@ template <typename T> void in_template(std::string s) { Func(s); }
 void instantiate_template(std::string s) {
   in_template<int>(s);
   in_template<char>(s);
+}
+
+// A conversion whose source is a template parameter exists only in the
+// instantiations, so it is reported from there -- against the template, and
+// once, however many instantiations make the source a string.
+template <typename T> void dependent_arg(const T &t) { Func(t); }
+// CHECK-MESSAGES: :[[@LINE-1]]:61: warning: Do not construct std::filesystem::path from a std::string, std::string_view, or char pointer. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
+
+template <typename T> void dependent_op(fs::path p, const T &t) { p /= t; }
+// CHECK-MESSAGES: :[[@LINE-1]]:69: warning: Do not combine std::filesystem::path with a std::string, std::string_view, or char pointer via '/=' [cathexis-filesystem-path]
+
+template <typename T> void dependent_emplace(const T &t) {
+  std::vector<fs::path> v;
+  v.emplace_back(t);
+  // CHECK-MESSAGES: :[[@LINE-1]]:18: warning: Do not pass a std::string, std::string_view, or char pointer to a container of std::filesystem::path. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
+}
+
+template <typename T> void dependent_path_only(const T &t) { Func(t); }
+
+void instantiate_dependent(std::string s, const char *cp, fs::path p) {
+  dependent_arg(s);
+  dependent_arg(cp);
+  dependent_arg(p);
+  dependent_op(p, s);
+  dependent_op(p, p);
+  dependent_emplace(s);
+  dependent_path_only(p);
 }
 
 // The free operator/ converts its right operand, so it is reported by the
@@ -177,6 +208,8 @@ void to_string(fs::path p) {
   // CHECK-MESSAGES: :[[@LINE-1]]:20: warning: Do not use std::filesystem::path::string() [cathexis-filesystem-path]
   std::string s2 = p;
   // CHECK-MESSAGES: :[[@LINE-1]]:20: warning: Avoid implicit conversion of std::filesystem::path to std::string. This will not build on all platforms [cathexis-filesystem-path]
+  std::string s3 = p.generic_string();
+  // CHECK-MESSAGES: :[[@LINE-1]]:20: warning: Do not use std::filesystem::path::generic_string() [cathexis-filesystem-path]
 }
 
 // Elements of a container of paths, where the conversion is implicit.
@@ -209,4 +242,46 @@ void forwarded_into_container(std::string s) {
   auto sp = std::make_shared<fs::path>("abc☀");
   // CHECK-MESSAGES: :[[@LINE-1]]:40: warning: Do not construct std::filesystem::path from a non-ASCII string literal, whose bytes depend on the encoding of this source file. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
   auto os = std::make_unique<std::string>("abc☀");
+}
+
+// String objects forwarded the same way. An argument is reported only where
+// the element it builds is a path: the element type decides, so a string
+// that becomes a map's std::string value is left alone.
+void forwarded_string_objects(std::string s, std::string_view sv,
+                              const char *cp, fs::path p) {
+  std::vector<fs::path> v;
+  v.emplace_back(s);
+  // CHECK-MESSAGES: :[[@LINE-1]]:18: warning: Do not pass a std::string, std::string_view, or char pointer to a container of std::filesystem::path. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
+  v.emplace_back(cp);
+  // CHECK-MESSAGES: :[[@LINE-1]]:18: warning: Do not pass a std::string, std::string_view, or char pointer to a container of std::filesystem::path. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
+  v.emplace(v.data(), sv);
+  // CHECK-MESSAGES: :[[@LINE-1]]:23: warning: Do not pass a std::string, std::string_view, or char pointer to a container of std::filesystem::path. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
+  v.emplace_back(p);
+  v.emplace_back("abc");
+
+  std::map<fs::path, int> m;
+  m.emplace(s, 1);
+  // CHECK-MESSAGES: :[[@LINE-1]]:13: warning: Do not pass a std::string, std::string_view, or char pointer to a container of std::filesystem::path. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
+
+  std::map<int, fs::path> mv;
+  mv.emplace(1, s);
+  // CHECK-MESSAGES: :[[@LINE-1]]:17: warning: Do not pass a std::string, std::string_view, or char pointer to a container of std::filesystem::path. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
+  mv.try_emplace(2, s);
+  // CHECK-MESSAGES: :[[@LINE-1]]:21: warning: Do not pass a std::string, std::string_view, or char pointer to a container of std::filesystem::path. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
+
+  std::map<fs::path, std::string> ms;
+  ms.emplace(p, s);
+  ms.emplace(p, "value☀");
+
+  std::vector<std::pair<fs::path, int>> vp;
+  vp.emplace_back(s, 1);
+  // CHECK-MESSAGES: :[[@LINE-1]]:19: warning: Do not pass a std::string, std::string_view, or char pointer to a container of std::filesystem::path. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
+
+  std::vector<std::string> vs;
+  vs.emplace_back(s);
+
+  auto u = std::make_unique<fs::path>(s);
+  // CHECK-MESSAGES: :[[@LINE-1]]:39: warning: Do not construct std::filesystem::path from a std::string, std::string_view, or char pointer. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
+  auto sp = std::make_shared<fs::path>(s);
+  // CHECK-MESSAGES: :[[@LINE-1]]:40: warning: Do not construct std::filesystem::path from a std::string, std::string_view, or char pointer. Use core::filesystem::PathFromString or a u8 string literal [cathexis-filesystem-path]
 }

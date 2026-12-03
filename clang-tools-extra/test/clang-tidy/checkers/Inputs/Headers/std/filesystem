@@ -43,6 +43,7 @@ public:
 
   operator string_type() const;
   string_type string() const;
+  string_type generic_string() const;
 
   const string_type &native() const;
   const value_type *c_str() const;
