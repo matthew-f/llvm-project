@@ -40,7 +40,7 @@ void QualityUseNodiscardCheck::check(const MatchFinder::MatchResult &Result) {
     func = func->getCanonicalDecl();
     auto location = func->getReturnTypeSourceRange().getBegin();
 
-    diag(location, "check if function '%0' should use NO_DISCARD ")
+    diag(location, "check if function '%0' should use [[nodiscard]]")
         << func->getQualifiedNameAsString();
   }
 
@@ -50,7 +50,7 @@ void QualityUseNodiscardCheck::check(const MatchFinder::MatchResult &Result) {
     method = method->getCanonicalDecl();
     auto location = method->getReturnTypeSourceRange().getBegin();
 
-    diag(location, "check if method '%0' should use NO_DISCARD")
+    diag(location, "check if method '%0' should use [[nodiscard]]")
         << method->getQualifiedNameAsString();
   }
 }

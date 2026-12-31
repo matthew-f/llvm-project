@@ -49,9 +49,12 @@ void UseNodiscardCheck::check(const MatchFinder::MatchResult &Result) {
     func = func->getCanonicalDecl();
     auto location = func->getReturnTypeSourceRange().getBegin();
 
-    diag(location, "function '%0' should use NO_DISCARD")
+    // The attribute is only valid at the start of the declaration, before any
+    // static/inline/virtual specifier.
+    diag(location, "function '%0' should use [[nodiscard]]")
         << func->getQualifiedNameAsString()
-        << FixItHint::CreateInsertion(location, "NO_DISCARD ");
+        << FixItHint::CreateInsertion(func->getInnerLocStart(),
+                                      "[[nodiscard]] ");
   }
 
   const auto *method = Result.Nodes.getNodeAs<CXXMethodDecl>("method");
@@ -60,9 +63,12 @@ void UseNodiscardCheck::check(const MatchFinder::MatchResult &Result) {
     method = method->getCanonicalDecl();
     auto location = method->getReturnTypeSourceRange().getBegin();
 
-    diag(location, "method '%0' should use NO_DISCARD")
+    // The attribute is only valid at the start of the declaration, before any
+    // static/inline/virtual specifier.
+    diag(location, "method '%0' should use [[nodiscard]]")
         << method->getQualifiedNameAsString()
-        << FixItHint::CreateInsertion(location, "NO_DISCARD ");
+        << FixItHint::CreateInsertion(method->getInnerLocStart(),
+                                      "[[nodiscard]] ");
   }
 }
 
