@@ -16,10 +16,8 @@ namespace clang {
 namespace tidy {
 namespace cathexis {
 
-/// FIXME: Write a short description.
-///
-/// For the user-facing documentation see:
-/// http://clang.llvm.org/extra/clang-tidy/checks/cathexis-banned-c-functions.html
+/// Flags Abseil names that have a replacement which should be used instead,
+/// eg. absl::string_view, which is now std::string_view.
 class AbseilWrappersCheck : public ClangTidyCheck {
 public:
   AbseilWrappersCheck(StringRef Name, ClangTidyContext *Context)
